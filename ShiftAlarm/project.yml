@@ -1,4 +1,4 @@
-﻿name: ShiftAlarm
+name: ShiftAlarm
 
 options:
   bundleIdPrefix: com.example
@@ -10,14 +10,14 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.1"
-    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "0.4.2"
+    CURRENT_PROJECT_VERSION: "9"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
-  # 鈹€鈹€ 涓?App 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+  # ── 主 App ──────────────────────────────────────────────
   ShiftAlarm:
     type: application
     platform: iOS
@@ -41,19 +41,24 @@ targets:
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: 鐝〃闂归挓
-        CFBundleShortVersionString: "0.4.1"
-        CFBundleVersion: "8"
+        CFBundleDisplayName: 班表闹钟
+        CFBundleShortVersionString: "0.4.2"
+        CFBundleVersion: "9"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Automatic
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        # AlarmKit 蹇呴』澹版槑鐢ㄩ€旓紝鍚﹀垯 requestAuthorization 浼氳绯荤粺鎷掔粷
-        NSAlarmKitUsageDescription: 鐝〃闂归挓浼氬湪鐝寮€濮嬪墠鐢ㄧ郴缁熼椆閽熸彁閱掍綘锛屾墜鏈洪潤闊虫垨寮€鍚笓娉ㄦā寮忔椂涔熻兘鍝嶉搩銆?        # 鐏靛姩宀?/ 閿佸睆瀹炴椂娲诲姩
+        # AlarmKit 必须声明用途，否则 requestAuthorization 会被系统拒绝
+        NSAlarmKitUsageDescription: 班表闹钟会在班次开始前用系统闹钟提醒你，手机静音或开启专注模式时也能响铃。
+        # 灵动岛 / 锁屏实时活动
         NSSupportsLiveActivities: true
-        # 鍐欐棩鍘?        NSCalendarsWriteOnlyAccessUsageDescription: 鐝〃闂归挓浼氭妸鏈潵 30 澶╃殑鐝鍐欒繘浣犻€夌殑閭ｄ釜鏃ュ巻锛屾柟渚夸綘鍦ㄦ棩鍘嗛噷鏌ョ湅銆?        NSCalendarsFullAccessUsageDescription: 鐝〃闂归挓闇€瑕佽鍙栦綘閫夌殑鏃ュ巻锛屾墠鑳藉彧娓呯悊鑷繁鍐欒繃鐨勭彮娆°€佷笉纰颁綘鎵嬪伐寤虹殑浜嬩欢銆?        NSCalendarsUsageDescription: 鐝〃闂归挓闇€瑕佹棩鍘嗘潈闄愭潵鍐欏叆鐝銆?
-  # 鈹€鈹€ Widget 鎵╁睍锛氶攣灞忓崱鐗?+ 鐏靛姩宀?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+        # 写日历
+        NSCalendarsWriteOnlyAccessUsageDescription: 班表闹钟会把未来 30 天的班次写进你选的那个日历，方便你在日历里查看。
+        NSCalendarsFullAccessUsageDescription: 班表闹钟需要读取你选的日历，才能只清理自己写过的班次、不碰你手工建的事件。
+        NSCalendarsUsageDescription: 班表闹钟需要日历权限来写入班次。
+
+  # ── Widget 扩展：锁屏卡片 + 灵动岛 ──────────────────────
   ShiftAlarmWidget:
     type: app-extension
     platform: iOS
@@ -71,7 +76,7 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: 鐝〃闂归挓
+        CFBundleDisplayName: 班表闹钟
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
