@@ -170,6 +170,20 @@ final class AlarmService: ObservableObject {
         }
     }
 
+    // MARK: 同步 + 留痕
+
+    /// 同步一次，并顺手记下「这次新增了几个 / 排到了哪天」，供顶部提示和设置页显示。
+    /// 注意：返回的 booked 需要调用方写回 PlanStore（这里不改数据源，避免循环触发）。
+    func syncAndRecord(plan: Plan) async -> (booked: [String: UUID], added: Int, record: SyncRecord) {
+        let before = Set(plan.booked.keys)
+        let booked = await sync(plan: plan)
+        let added = booked.keys.filter { !before.contains($0) }.count
+        let horizon = plan.upcomingAlarms(days: Self.horizonDays).last?.shiftDate
+        let record = SyncRecord(date: Date(), horizon: horizon, added: added, total: booked.count)
+        SyncLog.save(record)
+        return (booked, added, record)
+    }
+
     // MARK: 单条排程
 
     private func schedule(alarm: PlannedAlarm, plan: Plan, id: UUID) async throws {

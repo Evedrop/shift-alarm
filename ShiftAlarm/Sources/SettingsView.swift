@@ -79,6 +79,45 @@ struct SettingsView: View {
 
                 signingSection
 
+                Section("自动补排") {
+                    if let record = SyncLog.load() {
+                        HStack {
+                            Text("上次补排")
+                            Spacer()
+                            Text(SyncLog.timeLabel(record.date))
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("已排到")
+                            Spacer()
+                            Text(record.horizon.map { CalendarX.md($0) } ?? "—")
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("挂起闹钟")
+                            Spacer()
+                            Text("\(record.total) 个 · 本次新增 \(record.added) 个")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("还没有补排记录。回前台或点下面的按钮试一次。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Button {
+                        Task {
+                            let result = await service.syncAndRecord(plan: store.plan)
+                            store.plan.booked = result.booked
+                            backupURL = PlanTransfer.writeTempFile(plan: store.plan)
+                            let horizon = result.record.horizon.map { CalendarX.md($0) } ?? "—"
+                            announce("已补排：新增 \(result.added) 个，共 \(result.record.total) 个，排到 \(horizon)。")
+                        }
+                    } label: {
+                        Label("立即补排一次", systemImage: "arrow.clockwise")
+                    }
+                }
+
                 Section("备份与迁移") {
                     if let url = backupURL {
                         ShareLink(item: url) {
