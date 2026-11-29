@@ -7,6 +7,13 @@ struct AlarmsTab: View {
     private var plan: Plan { store.plan }
     private var upcoming: [PlannedAlarm] { plan.upcomingAlarms(days: 8) }
 
+    /// 系统里已经排到哪天（用来确认 30 天窗口还够不够）
+    private var horizonText: String {
+        guard plan.masterOn else { return "已暂停" }
+        guard let last = plan.upcomingAlarms(days: AlarmService.horizonDays).last else { return "还没排" }
+        return CalendarX.md(last.shiftDate)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -16,7 +23,7 @@ struct AlarmsTab: View {
                     testCard
                     SectionHeader(title: "接下来的闹钟", trailing: "共 \(upcoming.count) 个")
                     listCard
-                    Text("周期轮班不是「每周重复」，所以实现上把未来 14 天展开成一批一次性系统闹钟；增删班次或改时间后会自动重排。")
+                    Text("周期轮班不是「每周重复」，所以实现上把未来 30 天展开成一批一次性系统闹钟；增删班次或改时间后会自动重排，每次回到 App 也会自动补排。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
@@ -61,13 +68,13 @@ struct AlarmsTab: View {
                 Text("--:--")
                     .font(.system(size: 50, weight: .bold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.45))
-                Text(plan.masterOn ? "未来 14 天没有需要响铃的班次" : "总开关已关闭，所有闹钟暂停")
+                Text(plan.masterOn ? "未来 30 天没有需要响铃的班次" : "总开关已关闭，所有闹钟暂停")
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.7))
             }
 
             HStack {
-                Text("已排入系统 \(plan.booked.count) 个")
+                Text("已排入系统 \(plan.booked.count) 个 · 排到 \(horizonText)")
                     .foregroundStyle(.white.opacity(0.6))
                 Spacer()
                 Button {

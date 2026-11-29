@@ -14,7 +14,7 @@ import AlarmKit
 //    · AlarmAttributes(presentation:metadata:tintColor:)
 //
 //  两个刻意的取舍：
-//    1. 用 .fixed(Date) 而不是 .relative(Time)：轮班要把未来 14 天排成 14 个一次性闹钟，
+//    1. 用 .fixed(Date) 而不是 .relative(Time)：轮班要把未来 30 天排成 30 个一次性闹钟，
 //       相对时间只会落到「今天/明天的那个点」，日期会全错。
 //    2. 不传 countdownDuration（也就是没有「稍后提醒」）：Apple 明确说只要用了倒计时状态，
 //       就必须带 Widget Extension，否则系统可能直接忽略闹钟。v0.1 先保证一定响。
@@ -39,6 +39,11 @@ struct ShiftAlarmMetadata: AlarmMetadata {
 @MainActor
 final class AlarmService: ObservableObject {
     static let shared = AlarmService()
+
+    /// 一次往系统里排多少天。
+    /// 原来 14 天，两周不开 App 就会断档；改成 30 天后容错翻倍。
+    /// 按每天最多 1 个班次算，30 天也就 30 个挂起闹钟，远低于任何系统上限。
+    static let horizonDays = 30
 
     @Published private(set) var auth: AlarmAuthState = .unknown
     @Published private(set) var lastError: String?
@@ -126,13 +131,13 @@ final class AlarmService: ObservableObject {
         testFireDate = nil
     }
 
-    // MARK: 把 Plan 里未来 14 天的闹钟同步进系统
+    // MARK: 把 Plan 里未来 30 天的闹钟同步进系统
 
     /// 返回新的「key -> AlarmKit id」映射，调用方写回 plan.booked。
     func sync(plan: Plan) async -> [String: UUID] {
         guard auth == .granted else { return plan.booked }
 
-        let desired = plan.upcomingAlarms(days: 14)
+        let desired = plan.upcomingAlarms(days: Self.horizonDays)
         let desiredKeys = Set(desired.map(\.id))
         var result: [String: UUID] = [:]
 

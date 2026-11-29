@@ -193,7 +193,7 @@ struct HeroCardView: View {
                         .foregroundStyle(Color(hex: "#FFB340"))
                         .monospacedDigit()
                 } else {
-                    Text("未来 14 天按规律排班")
+                    Text("未来 30 天按规律排班")
                         .foregroundStyle(Color.white.opacity(0.6))
                 }
                 Spacer()

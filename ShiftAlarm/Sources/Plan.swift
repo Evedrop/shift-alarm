@@ -186,7 +186,7 @@ struct Plan: Codable, Equatable {
     }
 
     /// 未来 n 天要排进系统的闹钟（已排序，且都会晚于 now）
-    func upcomingAlarms(from now: Date = Date(), days: Int = 14) -> [PlannedAlarm] {
+    func upcomingAlarms(from now: Date = Date(), days: Int = 30) -> [PlannedAlarm] {
         guard masterOn else { return [] }
         let today = CalendarX.startOfDay(now)
         var result: [PlannedAlarm] = []
