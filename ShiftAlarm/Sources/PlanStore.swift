@@ -113,6 +113,24 @@ final class PlanStore: ObservableObject {
         plan = .standard
     }
 
+    /// 从备份导入。刻意丢掉 booked：那是本机的 AlarmKit id 映射，
+    /// 换安装容器/换手机后全部失效，留着会让 App 以为闹钟已经排好而实际不响。
+    /// 导入后 signature 变化会触发 RootView 里的自动重排。
+    func importPlan(_ incoming: Plan) {
+        var next = incoming
+        next.booked = [:]
+
+        let fallback = Plan.standard
+        if next.pattern.isEmpty { next.pattern = fallback.pattern }
+        if next.shifts.isEmpty { next.shifts = fallback.shifts }
+        if next.crewNames.isEmpty { next.crewNames = fallback.crewNames }
+        if next.crews < 1 { next.crews = 1 }
+        if next.myCrew < 0 || next.myCrew >= next.crews { next.myCrew = 0 }
+
+        plan = next
+        normalizeCrews()
+    }
+
     /// 预览用：把已排入系统的闹钟全部撤掉（改需求/调试时用）
     func clearBooked() {
         plan.booked = [:]

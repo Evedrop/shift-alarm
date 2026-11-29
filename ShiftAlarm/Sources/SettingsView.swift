@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: PlanStore
@@ -8,6 +10,12 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var confirmReset = false
+
+    // 备份 / 迁移
+    @State private var backupURL: URL?
+    @State private var showImporter = false
+    @State private var importMessage = ""
+    @State private var showImportAlert = false
 
     var body: some View {
         NavigationStack {
@@ -71,6 +79,48 @@ struct SettingsView: View {
 
                 signingSection
 
+                Section("备份与迁移") {
+                    if let url = backupURL {
+                        ShareLink(item: url) {
+                            Label("导出备份文件（.json）", systemImage: "square.and.arrow.up")
+                        }
+                    } else {
+                        Label("备份文件生成失败", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+
+                    Button {
+                        do {
+                            try PlanTransfer.copyToPasteboard(plan: store.plan)
+                            announce("已复制到剪贴板。换到另一个安装（比如从 LiveContainer 换到 SideStore 直装）后，用下面的「从剪贴板导入」粘过去。")
+                        } catch {
+                            announce("复制失败：\(error.localizedDescription)")
+                        }
+                    } label: {
+                        Label("复制备份到剪贴板", systemImage: "doc.on.doc")
+                    }
+
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Label("从文件导入备份", systemImage: "square.and.arrow.down")
+                    }
+
+                    Button {
+                        do {
+                            apply(try PlanTransfer.planFromPasteboard(), source: "剪贴板")
+                        } catch {
+                            announce("导入失败：\(error.localizedDescription)")
+                        }
+                    } label: {
+                        Label("从剪贴板导入备份", systemImage: "doc.on.clipboard")
+                    }
+
+                    Text("LiveContainer 里跑的 App 和 SideStore 直装的 App 各有独立容器，数据互不相通；换着装之前先导出一份。导入只搬排班方案，本机闹钟会重新排一遍。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("数据") {
                     HStack {
                         Text("已排入系统")
@@ -98,8 +148,33 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .task {
+                backupURL = PlanTransfer.writeTempFile(plan: store.plan)
                 await calendar.prepare()
                 await watch.reschedule()
+            }
+            .onChange(of: store.plan.signature) { _, _ in
+                // 改了排班/班次时间后，备份文件也跟着更新，免得导出到旧数据
+                backupURL = PlanTransfer.writeTempFile(plan: store.plan)
+            }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.json, .plainText],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let payload = try Data(contentsOf: url)
+                        apply(try PlanTransfer.plan(from: payload), source: url.lastPathComponent)
+                    } catch {
+                        announce("导入失败：\(error.localizedDescription)")
+                    }
+                case .failure(let error):
+                    announce("没读到文件：\(error.localizedDescription)")
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -113,6 +188,26 @@ struct SettingsView: View {
                 Text("会清掉自定义规律、班组名称和手动改班。")
             }
         }
+        .alert("备份", isPresented: $showImportAlert) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(importMessage)
+        }
+    }
+
+    // MARK: 备份
+
+    private func apply(_ imported: Plan, source: String) {
+        let name = imported.patternName
+        let crew = imported.crewName(imported.myCrew)
+        store.importPlan(imported)
+        backupURL = PlanTransfer.writeTempFile(plan: store.plan)
+        announce("已从\(source)导入：\(name) · \(crew)。本机闹钟会按新排班重新排一遍。")
+    }
+
+    private func announce(_ message: String) {
+        importMessage = message
+        showImportAlert = true
     }
 
     private var versionText: String {
