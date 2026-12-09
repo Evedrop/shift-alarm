@@ -10,6 +10,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var confirmReset = false
+    @State private var confirmPurge = false
+    @State private var systemAlarmCount = 0
 
     // 备份 / 迁移
     @State private var backupURL: URL?
@@ -67,8 +69,17 @@ struct SettingsView: View {
                         Text(authText)
                             .foregroundStyle(.secondary)
                     }
+                    HStack {
+                        Text("系统里挂着")
+                        Spacer()
+                        Text("\(systemAlarmCount) 个闹钟")
+                            .foregroundStyle(.secondary)
+                    }
                     Button("重新申请授权") {
                         Task { await service.requestAuth() }
+                    }
+                    Button("清除所有系统闹钟", role: .destructive) {
+                        confirmPurge = true
                     }
                     if let error = service.lastError {
                         Text(error)
@@ -190,6 +201,7 @@ struct SettingsView: View {
                 backupURL = PlanTransfer.writeTempFile(plan: store.plan)
                 await calendar.prepare()
                 await watch.reschedule()
+                systemAlarmCount = await service.systemAlarmCount()
             }
             .onChange(of: store.plan.signature) { _, _ in
                 // 改了排班/班次时间后，备份文件也跟着更新，免得导出到旧数据
@@ -225,6 +237,19 @@ struct SettingsView: View {
                 Button("恢复", role: .destructive) { store.resetAll() }
             } message: {
                 Text("会清掉自定义规律、班组名称和手动改班。")
+            }
+            .alert("清除所有系统闹钟？", isPresented: $confirmPurge) {
+                Button("取消", role: .cancel) {}
+                Button("全部清除", role: .destructive) {
+                    Task {
+                        let removed = await service.purgeAllSystemAlarms()
+                        store.clearBooked()
+                        systemAlarmCount = await service.systemAlarmCount()
+                        announce("已清除 \(removed) 个系统闹钟。排班数据没动，下次改排班或重开 App 会按排班重新排。")
+                    }
+                }
+            } message: {
+                Text("会撤销本 App 在系统里排的全部闹钟，包括记不住 id 的历史遗留。\n想彻底不再响，清完再把「闹钟」页的总开关关掉。")
             }
         }
         .alert("备份", isPresented: $showImportAlert) {

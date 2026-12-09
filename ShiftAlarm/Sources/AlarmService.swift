@@ -170,6 +170,32 @@ final class AlarmService: ObservableObject {
         }
     }
 
+    // MARK: 清空系统里所有闹钟
+
+    /// 直接向系统要「本 App 名下的全部闹钟」并逐个撤销，返回撤销数量。
+    /// 用来收拾那些已经不记得 id 的遗留闹钟 —— 换签名、换装法、数据被清空之后，
+    /// 系统里仍可能挂着旧闹钟，靠 plan.booked 是抓不到它们的。
+    func purgeAllSystemAlarms() async -> Int {
+        var removed = 0
+        do {
+            let all = try manager.alarms
+            for alarm in all {
+                try? await manager.cancel(id: alarm.id)
+                removed += 1
+            }
+        } catch {
+            lastError = "读取系统闹钟失败：\(error.localizedDescription)"
+        }
+        testAlarmID = nil
+        testFireDate = nil
+        return removed
+    }
+
+    /// 只读：系统里当前还挂着几个闹钟
+    func systemAlarmCount() async -> Int {
+        ((try? manager.alarms) ?? []).count
+    }
+
     // MARK: 同步 + 留痕
 
     /// 同步一次，并顺手记下「这次新增了几个 / 排到了哪天」，供顶部提示和设置页显示。
