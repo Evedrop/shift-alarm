@@ -90,12 +90,26 @@ final class SigningWatch: ObservableObject {
     /// 提前多少小时提醒（两条）
     private static let checkpoints: [Double] = [36, 6]
     private static let idPrefix = "shiftalarm.signing."
+    private static let datesKey = "shiftAlarm.signingReminderDates"
 
     @Published private(set) var enabled: Bool =
         UserDefaults.standard.bool(forKey: "shiftAlarm.signingReminder")
     @Published private(set) var status = ""
+    /// 已经排进系统的提醒时刻，给设置页显示 —— 让用户看得见「真的排上了」
+    @Published private(set) var pendingDates: [Date] = []
 
-    private init() {}
+    private init() {
+        reloadPendingDates()
+    }
+
+    /// 从本地缓存读回已排的提醒时刻（过期的丢掉）
+    func reloadPendingDates() {
+        let stamps = UserDefaults.standard.array(forKey: Self.datesKey) as? [Double] ?? []
+        pendingDates = stamps
+            .map { Date(timeIntervalSince1970: $0) }
+            .filter { $0 > Date() }
+            .sorted()
+    }
 
     // MARK: 授权 + 排期
 
@@ -120,6 +134,7 @@ final class SigningWatch: ObservableObject {
         guard enabled else { return }
 
         var scheduled: [String] = []
+        var fires: [Date] = []
         for hours in Self.checkpoints {
             let fireDate = profile.expires.addingTimeInterval(-hours * 3_600)
             guard fireDate > now else { continue }
@@ -139,10 +154,14 @@ final class SigningWatch: ObservableObject {
             do {
                 try await center.add(request)
                 scheduled.append(String(Int(hours)))
+                fires.append(fireDate)
             } catch {
                 // 单条排不上就跳过
             }
         }
+
+        pendingDates = fires.sorted()
+        UserDefaults.standard.set(pendingDates.map { $0.timeIntervalSince1970 }, forKey: Self.datesKey)
 
         status = scheduled.isEmpty
             ? "已经在倒数里了（或剩余时间不足 6 小时，刷新后再来）"

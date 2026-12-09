@@ -11,6 +11,7 @@ struct SettingsView: View {
 
     @State private var confirmReset = false
     @State private var confirmPurge = false
+    @State private var confirmClearBooked = false
     @State private var systemAlarmCount = 0
 
     // 备份 / 迁移
@@ -179,7 +180,7 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Button("清空已排闹钟记录", role: .destructive) {
-                        store.clearBooked()
+                        confirmClearBooked = true
                     }
                     Button("恢复默认设置", role: .destructive) {
                         confirmReset = true
@@ -201,6 +202,7 @@ struct SettingsView: View {
                 backupURL = PlanTransfer.writeTempFile(plan: store.plan)
                 await calendar.prepare()
                 await watch.reschedule()
+                watch.reloadPendingDates()
                 systemAlarmCount = await service.systemAlarmCount()
             }
             .onChange(of: store.plan.signature) { _, _ in
@@ -251,8 +253,17 @@ struct SettingsView: View {
             } message: {
                 Text("会撤销本 App 在系统里排的全部闹钟，包括记不住 id 的历史遗留。\n想彻底不再响，清完再把「闹钟」页的总开关关掉。")
             }
+            .alert("清空已排闹钟记录？", isPresented: $confirmClearBooked) {
+                Button("取消", role: .cancel) {}
+                Button("清空", role: .destructive) {
+                    store.clearBooked()
+                    announce("已清空清单。系统里的闹钟还在，要撤销请用上面的「清除所有系统闹钟」。")
+                }
+            } message: {
+                Text("只清掉 App 里「已排入系统」的记录，不会撤销系统里真实的闹钟。")
+            }
         }
-        .alert("备份", isPresented: $showImportAlert) {
+        .alert("提示", isPresented: $showImportAlert) {
             Button("好", role: .cancel) {}
         } message: {
             Text(importMessage)
@@ -309,13 +320,34 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                HStack {
+                    Text("掉签提醒")
+                    Spacer()
+                    Text(watch.enabled ? "已开启" : "未开启")
+                        .foregroundStyle(watch.enabled ? .green : .secondary)
+                }
+
                 if watch.enabled {
+                    ForEach(watch.pendingDates, id: \.self) { date in
+                        HStack {
+                            Text("待发提醒")
+                            Spacer()
+                            Text(SigningInfo.expiryLabel(date))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Button("重新排掉签提醒") {
-                        Task { await watch.reschedule() }
+                        Task {
+                            await watch.reschedule()
+                            announce(watch.status.isEmpty ? "已重新排好" : watch.status)
+                        }
                     }
                 } else {
                     Button("开启掉签提醒") {
-                        Task { await watch.enable() }
+                        Task {
+                            await watch.enable()
+                            announce(watch.status.isEmpty ? "已开启掉签提醒" : watch.status)
+                        }
                     }
                 }
 
